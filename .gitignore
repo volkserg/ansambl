@@ -1,0 +1,13 @@
+# Binaries
+/ansambl
+/bin/
+/dist/
+
+# Local runtime data & caches
+.ansambl/
+*.log
+
+# OS / Editors
+.DS_Store
+.vscode/
+.idea/
