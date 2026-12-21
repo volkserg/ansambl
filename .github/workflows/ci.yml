@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting and vet
+        run: |
+          set -eu
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:" >&2
+            echo "$unformatted" >&2
+            exit 1
+          fi
+          go vet ./...
+
+      - name: Run race tests
+        run: CGO_ENABLED=1 go test -race -count=1 ./...
+
+      - name: Build smoke check
+        run: |
+          set -eu
+          DIST_DIR="$(mktemp -d)"
+          trap 'rm -rf "$DIST_DIR"' EXIT
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "${DIST_DIR}/ansambl" ./cmd/ansambl
+          "${DIST_DIR}/ansambl" --version

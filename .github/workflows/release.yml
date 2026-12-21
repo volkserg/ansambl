@@ -1,0 +1,88 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run verification tests
+        run: |
+          set -eu
+          go vet ./...
+          CGO_ENABLED=1 go test -race -count=1 ./...
+
+      - name: Build static release archives and checksums
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          VERSION="${TAG#v}"
+          mkdir -p dist
+
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            STAGE_DIR="$(mktemp -d)"
+            ARCHIVE="dist/ansambl_${VERSION}_${GOOS}_${GOARCH}.tar.gz"
+
+            echo "Building ${GOOS}/${GOARCH} (version ${VERSION})..."
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
+              go build -trimpath \
+              -ldflags "-s -w -X ansambl/internal/server.Version=${VERSION}" \
+              -o "${STAGE_DIR}/ansambl" ./cmd/ansambl
+
+            if [ "$GOOS" = "linux" ] && [ "$GOARCH" = "amd64" ]; then
+              ACTUAL="$("${STAGE_DIR}/ansambl" --version)"
+              echo "Smoke check: ${ACTUAL}"
+              if [ "$ACTUAL" != "ansambl ${VERSION}" ]; then
+                echo "Error: expected 'ansambl ${VERSION}', got '${ACTUAL}'" >&2
+                exit 1
+              fi
+            fi
+
+            cp README.md "${STAGE_DIR}/"
+            tar -C "${STAGE_DIR}" -czf "${ARCHIVE}" ansambl README.md
+            rm -rf "${STAGE_DIR}"
+          done
+
+          (
+            cd dist
+            sha256sum ansambl_*.tar.gz > sha256sums.txt
+            sha256sum -c sha256sums.txt
+          )
+          ls -la dist
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          PRERELEASE_FLAG=""
+          case "$TAG" in
+            *-*) PRERELEASE_FLAG="--prerelease" ;;
+          esac
+          gh release create "$TAG" \
+            dist/ansambl_*.tar.gz \
+            dist/sha256sums.txt \
+            --title "$TAG" \
+            --generate-notes \
+            --verify-tag \
+            ${PRERELEASE_FLAG}
