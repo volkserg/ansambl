@@ -1,0 +1,24 @@
+# Read-only host diagnostics.
+# Inspects runtime metadata and prints lightweight health summaries.
+---
+- name: Gather lightweight diagnostics
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Report target inventory identity
+      ansible.builtin.debug:
+        msg: "Host={{ inventory_hostname }} groups={{ group_names | join(',') }}"
+      tags:
+        - facts
+
+    - name: Simulate network probe
+      ansible.builtin.debug:
+        msg: "Loopback probe OK on {{ inventory_hostname }}"
+      tags:
+        - network
+
+    - name: Simulate disk headroom check
+      ansible.builtin.debug:
+        msg: "Disk check OK on {{ inventory_hostname }}"
+      tags:
+        - disk

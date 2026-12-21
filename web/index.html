@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ansambl</title>
+    <link rel="stylesheet" href="/assets/tokens.css" />
+    <link rel="stylesheet" href="/assets/app.css" />
+    <script type="module" src="/assets/app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button
+            type="button"
+            id="sidebar-toggle"
+            class="icon-btn mobile-only"
+            aria-label="Toggle sidebar"
+            aria-expanded="false"
+          >
+            <span class="mono">☰</span>
+          </button>
+          <span class="brand">ansambl</span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span id="repo-name" class="repo-name mono">loading…</span>
+          <span id="run-status-pill" class="status-pill is-idle">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="run-status-text">idle</span>
+          </span>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" id="btn-refresh" class="btn-ghost" title="Refresh discovery">
+            <span id="refresh-label">Refresh</span>
+          </button>
+          <button type="button" id="btn-theme" class="btn-ghost" title="Toggle Catppuccin theme">
+            <span id="theme-label">Frappe</span>
+          </button>
+          <button type="button" id="btn-keys" class="btn-ghost mono" title="Keyboard shortcuts">
+            ?
+          </button>
+        </div>
+      </header>
+
+      <div class="workspace">
+        <aside id="sidebar" class="sidebar" aria-label="Repository targets">
+          <div class="sidebar-search-wrap">
+            <label for="sidebar-search" class="sr-only">Filter targets</label>
+            <input
+              id="sidebar-search"
+              class="search-input mono"
+              type="search"
+              placeholder="Filter targets…"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="search-kbd mono" aria-hidden="true">/</kbd>
+          </div>
+
+          <div id="sidebar-scroll" class="sidebar-scroll">
+            <section class="nav-group" id="group-presets">
+              <div class="nav-group-header">
+                <span>Presets</span>
+                <span id="count-presets" class="count-num">0</span>
+              </div>
+              <ul id="list-presets" class="nav-list" role="listbox" aria-label="Presets"></ul>
+            </section>
+
+            <section class="nav-group" id="group-playbooks">
+              <div class="nav-group-header">
+                <span>Playbooks</span>
+                <span id="count-playbooks" class="count-num">0</span>
+              </div>
+              <ul id="list-playbooks" class="nav-list" role="listbox" aria-label="Playbooks"></ul>
+            </section>
+
+            <section class="nav-group" id="group-just">
+              <div class="nav-group-header">
+                <span>Just recipes</span>
+                <span id="count-just" class="count-num">0</span>
+              </div>
+              <ul id="list-just" class="nav-list" role="listbox" aria-label="Just recipes"></ul>
+            </section>
+          </div>
+        </aside>
+
+        <main class="main">
+          <div class="tabbar" role="tablist" aria-label="Workspace views">
+            <button
+              type="button"
+              class="tab-btn is-active"
+              role="tab"
+              id="tab-launch"
+              data-tab="launch"
+              aria-selected="true"
+              aria-controls="panel-launch"
+            >
+              Launch
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-output"
+              data-tab="output"
+              aria-selected="false"
+              aria-controls="panel-output"
+            >
+              <span>Output</span>
+              <span id="output-tab-dot" class="tab-dot" hidden aria-hidden="true"></span>
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-history"
+              data-tab="history"
+              aria-selected="false"
+              aria-controls="panel-history"
+            >
+              History
+            </button>
+            <div id="tab-indicator" class="tab-indicator" aria-hidden="true"></div>
+          </div>
+
+          <div class="panels">
+            <section
+              id="panel-launch"
+              class="tab-panel is-active"
+              role="tabpanel"
+              aria-labelledby="tab-launch"
+            >
+              <div class="panel-scroll">
+                <div class="content-wrap">
+                  <div id="diagnostics-wrap" class="diagnostics-wrap" hidden>
+                    <button
+                      type="button"
+                      id="diagnostics-toggle"
+                      class="disclosure-trigger"
+                      aria-expanded="false"
+                      aria-controls="diagnostics-body"
+                    >
+                      <span class="disclosure-chevron" aria-hidden="true">›</span>
+                      <span>Diagnostics</span>
+                      <span id="diagnostics-count" class="badge badge-warn count-num">0</span>
+                    </button>
+                    <div id="diagnostics-body" class="collapsible">
+                      <div class="collapsible-inner">
+                        <ul id="diagnostics-list" class="diagnostics-list"></ul>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div id="launch-builder" class="launch-builder"></div>
+
+                  <section class="section-block repo-section">
+                    <button
+                      type="button"
+                      id="inventory-toggle"
+                      class="disclosure-trigger"
+                      aria-expanded="false"
+                      aria-controls="inventory-body"
+                    >
+                      <span class="disclosure-chevron" aria-hidden="true">›</span>
+                      <span>Repository &amp; Inventory</span>
+                      <span id="inventory-summary" class="muted mono"></span>
+                    </button>
+                    <div id="inventory-body" class="collapsible">
+                      <div class="collapsible-inner">
+                        <div id="repo-meta" class="meta-strip"></div>
+                        <div id="inventory-grid" class="inventory-grid"></div>
+                      </div>
+                    </div>
+                  </section>
+                </div>
+              </div>
+
+              <footer id="preview-bar" class="preview-bar" hidden>
+                <div class="preview-inner">
+                  <div id="preview-notice-wrap" class="collapsible">
+                    <div class="collapsible-inner">
+                      <div id="preview-notice" class="preview-notice"></div>
+                    </div>
+                  </div>
+                  <div class="preview-row">
+                    <div class="preview-cmd-wrap">
+                      <span class="preview-prompt mono" aria-hidden="true">$</span>
+                      <code id="preview-cmd" class="preview-cmd mono"></code>
+                    </div>
+                    <div class="preview-actions">
+                      <button type="button" id="btn-copy" class="btn-secondary">Copy</button>
+                      <button type="button" id="btn-save-preset" class="btn-secondary">Save</button>
+                      <button type="button" id="btn-run" class="btn-primary">
+                        <span>Run</span>
+                        <kbd class="btn-kbd mono" aria-hidden="true">⌘↵</kbd>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </footer>
+            </section>
+
+            <section
+              id="panel-output"
+              class="tab-panel"
+              role="tabpanel"
+              aria-labelledby="tab-output"
+              hidden
+            >
+              <div id="output-empty" class="panel-scroll">
+                <div class="content-wrap">
+                  <div class="empty-state">
+                    <p class="empty-title">No active run</p>
+                    <p class="empty-sub">Start a playbook or just recipe from Launch to stream live ANSI output here.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div id="output-view" class="output-view" hidden>
+                <div class="output-header">
+                  <div class="output-header-inner">
+                    <div class="output-top-row">
+                      <div class="output-meta-left">
+                        <span id="out-status-badge" class="badge mono">running</span>
+                        <span id="out-target" class="output-target mono"></span>
+                        <span id="out-exit-badge" class="badge mono count-num" hidden></span>
+                      </div>
+                      <div class="output-meta-right">
+                        <span id="out-duration" class="output-duration mono count-num">0.0s</span>
+                        <button type="button" id="btn-stop" class="btn-danger" hidden>Stop</button>
+                        <button type="button" id="btn-rerun-output" class="btn-secondary" hidden>Re-run</button>
+                      </div>
+                    </div>
+
+                    <div class="output-cmd-row">
+                      <span class="preview-prompt mono" aria-hidden="true">$</span>
+                      <code id="out-command" class="preview-cmd mono"></code>
+                    </div>
+
+                    <div id="recap-wrap" class="collapsible">
+                      <div class="collapsible-inner">
+                        <div class="recap-bar">
+                          <div id="recap-pills" class="recap-pills"></div>
+                          <div id="recap-hosts" class="recap-hosts"></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="log-viewport">
+                  <div id="log-scroll" class="log-scroll">
+                    <div id="log-lines" class="log-lines mono" role="log" aria-live="off"></div>
+                  </div>
+                  <button type="button" id="btn-jump-bottom" class="jump-bottom-btn btn-secondary" hidden>
+                    Jump to bottom ↓
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section
+              id="panel-history"
+              class="tab-panel"
+              role="tabpanel"
+              aria-labelledby="tab-history"
+              hidden
+            >
+              <div class="panel-scroll">
+                <div class="content-wrap">
+                  <div class="history-toolbar">
+                    <div class="history-title-group">
+                      <h1 class="section-heading">Run History</h1>
+                      <span id="history-count" class="badge count-num">0</span>
+                    </div>
+                    <button type="button" id="btn-history-refresh" class="btn-ghost">Refresh</button>
+                  </div>
+                  <div id="history-container"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </div>
+
+    <div id="confirm-modal" class="modal-backdrop" hidden>
+      <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+        <div class="modal-header">
+          <div class="modal-title-group">
+            <span class="badge badge-danger">dangerous</span>
+            <h2 id="confirm-modal-title">Confirm execution without --check</h2>
+          </div>
+          <button type="button" id="confirm-modal-close" class="btn-ghost mono" aria-label="Cancel">
+            Esc
+          </button>
+        </div>
+        <p class="modal-copy">
+          This target is marked <span class="mono">dangerous: true</span> and dry-run mode is off.
+          Verify the exact command before proceeding:
+        </p>
+        <pre id="confirm-modal-cmd" class="modal-cmd mono"></pre>
+        <div class="modal-actions">
+          <button type="button" id="confirm-cancel" class="btn-secondary">Cancel</button>
+          <button type="button" id="confirm-proceed" class="btn-danger">Confirm &amp; Run</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="save-preset-modal" class="modal-backdrop" hidden>
+      <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="save-preset-title">
+        <div class="modal-header">
+          <h2 id="save-preset-title">Save Local Preset</h2>
+          <button type="button" id="save-preset-close" class="btn-ghost mono" aria-label="Close">
+            Esc
+          </button>
+        </div>
+        <form id="save-preset-form" class="modal-form">
+          <div class="modal-field">
+            <label for="preset-name-input" class="form-label">Name</label>
+            <input
+              id="preset-name-input"
+              class="text-input"
+              type="text"
+              required
+              placeholder="e.g. Dry-run webservers"
+              autocomplete="off"
+            />
+          </div>
+          <div class="modal-field">
+            <label for="preset-desc-input" class="form-label">Description</label>
+            <input
+              id="preset-desc-input"
+              class="text-input"
+              type="text"
+              placeholder="Optional short note"
+              autocomplete="off"
+            />
+          </div>
+          <label class="toggle-switch">
+            <input id="preset-danger-input" type="checkbox" />
+            <span class="switch-track" aria-hidden="true"></span>
+            <span>Mark as <span class="mono">dangerous: true</span></span>
+          </label>
+          <p id="save-preset-error" class="field-hint" hidden></p>
+          <div class="modal-actions modal-actions-split">
+            <button type="button" id="btn-export-from-modal" class="btn-ghost">Export YAML…</button>
+            <div class="modal-actions">
+              <button type="button" id="save-preset-cancel" class="btn-secondary">Cancel</button>
+              <button type="submit" id="save-preset-submit" class="btn-primary">Save Preset</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="export-modal" class="modal-backdrop" hidden>
+      <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+        <div class="modal-header">
+          <h2 id="export-modal-title">Export for .ansambl.yml</h2>
+          <button type="button" id="export-modal-close" class="btn-ghost mono" aria-label="Close">
+            Esc
+          </button>
+        </div>
+        <p class="modal-copy">
+          Paste this snippet into <span class="mono">.ansambl.yml</span> at the root of your repository to share it with your team.
+        </p>
+        <pre id="export-yaml-pre" class="modal-cmd mono"></pre>
+        <div class="modal-actions">
+          <button type="button" id="export-modal-done" class="btn-secondary">Close</button>
+          <button type="button" id="btn-copy-yaml" class="btn-primary">Copy YAML</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="keys-modal" class="modal-backdrop" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="keys-modal-title">
+        <div class="modal-header">
+          <h2 id="keys-modal-title">Keyboard Shortcuts</h2>
+          <button type="button" id="keys-modal-close" class="btn-ghost mono" aria-label="Close">
+            Esc
+          </button>
+        </div>
+        <dl class="shortcuts-list">
+          <div class="shortcut-row">
+            <dt><kbd class="mono">/</kbd></dt>
+            <dd>Focus target search in sidebar</dd>
+          </div>
+          <div class="shortcut-row">
+            <dt><kbd class="mono">Cmd/Ctrl + Enter</kbd></dt>
+            <dd>Run selected command</dd>
+          </div>
+          <div class="shortcut-row">
+            <dt><kbd class="mono">Esc</kbd></dt>
+            <dd>Close dialog or clear active search</dd>
+          </div>
+          <div class="shortcut-row">
+            <dt><kbd class="mono">?</kbd></dt>
+            <dd>Toggle this shortcuts sheet</dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

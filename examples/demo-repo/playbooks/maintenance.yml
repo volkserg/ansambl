@@ -1,0 +1,24 @@
+# Maintenance and disruptive operations.
+# Marked dangerous in .ansambl.yml: requires explicit confirmation without --check.
+---
+- name: Run maintenance tasks
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Prepare maintenance snapshot
+      ansible.builtin.debug:
+        msg: "Snapshot step for {{ inventory_hostname }}"
+      tags:
+        - backup
+
+    - name: Clean temporary artifacts
+      ansible.builtin.debug:
+        msg: "Cleanup step for {{ inventory_hostname }} (check_mode={{ ansible_check_mode }})"
+      tags:
+        - cleanup
+
+    - name: Restart application services
+      ansible.builtin.debug:
+        msg: "Restart step for {{ inventory_hostname }} (check_mode={{ ansible_check_mode }})"
+      tags:
+        - restart

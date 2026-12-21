@@ -1,0 +1,38 @@
+default_limit: "all"
+
+playbooks:
+  playbooks/maintenance.yml:
+    dangerous: true
+    default_limit: "staging"
+
+presets:
+  - name: "Dry-run site"
+    description: "Check site playbook against webservers"
+    kind: "playbook"
+    playbook: "playbooks/site.yml"
+    limit: "webservers"
+    tags: ["config"]
+    skip_tags: ["slow"]
+    check: true
+    diff: true
+    verbosity: 1
+    extra_vars:
+      env: "staging"
+    dangerous: false
+
+  - name: "Quick diagnostics"
+    description: "Run lightweight facts and network checks"
+    kind: "playbook"
+    playbook: "playbooks/diagnostics.yml"
+    tags: ["facts", "network"]
+    check: true
+    diff: false
+    verbosity: 0
+    dangerous: false
+
+  - name: "Just diagnostics"
+    description: "Print repository and tool diagnostics via just"
+    kind: "just"
+    recipe: "diag"
+    just_args: ["staging"]
+    dangerous: false

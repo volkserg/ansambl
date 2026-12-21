@@ -1,0 +1,38 @@
+# Full site convergence playbook.
+# Configures web and database nodes and runs smoke verification.
+---
+- name: Configure webservers
+  hosts: webservers
+  gather_facts: false
+  vars:
+    env: staging
+  tasks:
+    - name: Ensure runtime configuration is rendered
+      ansible.builtin.debug:
+        msg: "Configuring {{ inventory_hostname }} for environment={{ env }}"
+      tags:
+        - config
+
+    - name: Verify base packages
+      ansible.builtin.debug:
+        msg: "Checking packages on {{ inventory_hostname }}"
+      tags:
+        - packages
+
+    - name: Run slow post-deploy verification
+      ansible.builtin.debug:
+        msg: "Running extended verification on {{ inventory_hostname }}"
+      tags:
+        - verify
+        - slow
+
+- name: Verify database connectivity
+  hosts: databases
+  gather_facts: false
+  tasks:
+    - name: Check database readiness
+      ansible.builtin.debug:
+        msg: "Database {{ inventory_hostname }} is reachable"
+      tags:
+        - config
+        - verify

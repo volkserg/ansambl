@@ -1,0 +1,14 @@
+# Demo repository automation recipes
+
+# Print environment diagnostics
+diag env="staging":
+    @echo "demo-repo diagnostics (env={{env}})"
+    @ansible-inventory --graph
+
+# Validate playbook YAML syntax
+syntax-check playbook="playbooks/site.yml":
+    ansible-playbook --syntax-check {{playbook}}
+
+# Internal helper recipe (hidden by default)
+_internal-helper:
+    @echo "internal"
