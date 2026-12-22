@@ -78,6 +78,64 @@ func TestParseInventoryAllowlist(t *testing.T) {
 	}
 }
 
+func TestParseInventoryAnsible222SecretMasking(t *testing.T) {
+	// ansible-core 2.22+ Secret Masking can replace unquoted numbers/booleans
+	// with bare $REDACTED$ (or partial tokens like 80$REDACTED$), breaking JSON.
+	raw := `{
+		"_meta": {
+			"hostvars": {
+				"web-01": {
+					"ansible_host": "{{ inventory_hostname }}.example.com",
+					"ansible_port": $REDACTED$,
+					"ansible_user": "deploy",
+					"ansible_become_pas$REDACTED$ord": "$REDACTED$",
+					"partial_port": 80$REDACTED$,
+					"double_redacted": $REDACTED$$REDACTED$,
+					"flag": true,
+					"empty": null
+				},
+				"deb13$REDACTED$": {
+					"ansible_host": "192.0.2.10",
+					"ansible_port": 22
+				}
+			}
+		},
+		"webservers": {"hosts": ["web-01", "deb13$REDACTED$"]},
+		"all": {"children": ["webservers"]}
+	}`
+
+	inv, err := parseInventoryJSON([]byte(raw))
+	if err != nil {
+		t.Fatalf("parseInventoryJSON failed on redacted JSON: %v", err)
+	}
+	if !inv.Available || len(inv.Hosts) != 2 {
+		t.Fatalf("unexpected inventory: %+v", inv)
+	}
+
+	byName := make(map[string]InventoryHost, len(inv.Hosts))
+	for _, h := range inv.Hosts {
+		byName[h.Name] = h
+	}
+
+	web := byName["web-01"]
+	if web.AnsiblePort != "$REDACTED$" || web.AnsibleUser != "deploy" {
+		t.Fatalf("unexpected web-01 metadata: %+v", web)
+	}
+	deb := byName["deb13$REDACTED$"]
+	if deb.AnsibleHost != "192.0.2.10" || deb.AnsiblePort != "22" {
+		t.Fatalf("unexpected deb13 metadata: %+v", deb)
+	}
+}
+
+func TestParseInventoryInvalidJSONStillErrors(t *testing.T) {
+	if _, err := parseInventoryJSON([]byte("not json at all")); err == nil {
+		t.Fatalf("expected error for non-JSON input")
+	}
+	if _, err := parseInventoryJSON([]byte(`{"broken": $REDACTED$`)); err == nil {
+		t.Fatalf("expected error for truncated JSON even with $REDACTED$")
+	}
+}
+
 func TestParseListTagsOutput(t *testing.T) {
 	sample := `
 playbook: playbooks/site.yml

@@ -10,7 +10,28 @@ Zero-config local web UI for Ansible repositories — single static Go binary, n
 - **Local history & presets:** stores per-repository run history (`history.jsonl`) and local presets (`presets.json`) under `$XDG_DATA_HOME/ansambl` with secret redaction, one-click `Re-run`, `Load into form`, buffered log view, and `.ansambl.yml` YAML export.
 - **Minimalist Catppuccin UI:** Catppuccin Frappe (dark default) and Catppuccin Latte (toggle + `prefers-color-scheme`), `1px` hairlines, reduced-motion support, and keyboard shortcuts.
 
-## Quick Start
+## Install
+
+Install the latest release into `/usr/local/bin` (macOS & Linux, `amd64`/`arm64`, with SHA-256 verification):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/volkserg/ansambl/main/install.sh | bash
+```
+
+To install without `sudo` or pin a specific version:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/volkserg/ansambl/main/install.sh | BIN_DIR="$HOME/.local/bin" bash
+curl -fsSL https://raw.githubusercontent.com/volkserg/ansambl/main/install.sh | ANSAMBL_VERSION=0.1.0 bash
+```
+
+> **macOS Gatekeeper:** release binaries are not Apple-notarized. Installing via `install.sh` (`curl`) avoids the quarantine flag; if you downloaded the `.tar.gz` archive in a browser and macOS blocks execution, remove the quarantine attribute:
+>
+> ```bash
+> xattr -d com.apple.quarantine ./ansambl
+> ```
+
+### Build from Source
 
 Build a static binary (requires Go 1.27+):
 
@@ -18,16 +39,18 @@ Build a static binary (requires Go 1.27+):
 go build -o ansambl ./cmd/ansambl
 ```
 
-Run against the bundled self-contained demo repository:
+## Quick Start
 
-```bash
-./ansambl --dir examples/demo-repo
-```
-
-Or run inside any Ansible repository:
+Run inside any Ansible repository:
 
 ```bash
 ansambl
+```
+
+Or try the bundled self-contained demo repository:
+
+```bash
+ansambl --dir examples/demo-repo
 ```
 
 ### CLI Flags

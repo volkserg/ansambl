@@ -592,10 +592,91 @@ func (s *Service) loadInventory(ctx context.Context) (Inventory, *Diagnostic) {
 	return inv, nil
 }
 
+var ansibleRedactedMarker = []byte("$REDACTED$")
+
+func isJSONDelimiter(b byte) bool {
+	switch b {
+	case '{', '}', '[', ']', ':', ',', '"', ' ', '\t', '\r', '\n':
+		return true
+	default:
+		return false
+	}
+}
+
+// quoteRedactedJSONTokens wraps unquoted JSON value tokens containing
+// `$REDACTED$` (produced by ansible-core 2.22+ Secret Masking on non-string
+// values such as integers or booleans) in JSON string quotes.
+func quoteRedactedJSONTokens(data []byte) ([]byte, bool) {
+	if !bytes.Contains(data, ansibleRedactedMarker) {
+		return data, false
+	}
+
+	out := make([]byte, 0, len(data)+32)
+	inString := false
+	escaped := false
+	changed := false
+
+	for i := 0; i < len(data); {
+		b := data[i]
+		if inString {
+			out = append(out, b)
+			if escaped {
+				escaped = false
+			} else if b == '\\' {
+				escaped = true
+			} else if b == '"' {
+				inString = false
+			}
+			i++
+			continue
+		}
+
+		if b == '"' {
+			inString = true
+			out = append(out, b)
+			i++
+			continue
+		}
+
+		if isJSONDelimiter(b) {
+			out = append(out, b)
+			i++
+			continue
+		}
+
+		start := i
+		for i < len(data) && !isJSONDelimiter(data[i]) {
+			i++
+		}
+		tok := data[start:i]
+		if bytes.Contains(tok, ansibleRedactedMarker) {
+			quoted, err := json.Marshal(string(tok))
+			if err == nil {
+				out = append(out, quoted...)
+				changed = true
+				continue
+			}
+		}
+		out = append(out, tok...)
+	}
+
+	return out, changed
+}
+
 func parseInventoryJSON(data []byte) (Inventory, error) {
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil {
-		return Inventory{}, err
+		// ansible-core 2.22+ Secret Masking replaces matched secret values with
+		// bare $REDACTED$ after JSON serialization, which can produce invalid
+		// unquoted tokens like `"ansible_port": $REDACTED$,`. Retry after
+		// quoting unquoted tokens containing $REDACTED$.
+		sanitized, changed := quoteRedactedJSONTokens(data)
+		if !changed {
+			return Inventory{}, err
+		}
+		if retryErr := json.Unmarshal(sanitized, &raw); retryErr != nil {
+			return Inventory{}, err
+		}
 	}
 
 	hostVars := make(map[string]map[string]any)
